@@ -1,0 +1,107 @@
+name: Build DigUp IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-ipa.yml'
+      - 'ios/**'
+      - 'Sources/**'
+      - 'scripts/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: digup-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare build tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          for tool in xcodegen cmake ninja; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              brew install "$tool"
+            fi
+          done
+          chmod +x scripts/build-llama-ios.sh scripts/fetch-models.sh
+
+      - name: Build llama.cpp for iOS arm64
+        run: scripts/build-llama-ios.sh
+
+      - name: Download and verify EmbeddingGemma 2
+        run: scripts/fetch-models.sh ios/Resources/Models
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned Release app
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project DigUpIOS.xcodeproj \
+            -scheme DigUpIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DigUpBuild" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package and verify IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DigUpBuild/Build/Products/Release-iphoneos/DigUp.app"
+          test -d "$APP"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
+          xcrun lipo -verify_arch arm64 "$APP/$EXEC"
+          (
+            cd "$APP/Models"
+            echo '2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135  embeddinggemma-2-Q8_0.gguf' | shasum -a 256 -c
+            echo 'c4a8a52691ecef40618438928bdf9e68379b854e24166f292592353db0aab64f  mmproj-embeddinggemma-2-Q8_0.gguf' | shasum -a 256 -c
+          )
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/dist"
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/DigUp.app"
+          (
+            cd "$RUNNER_TEMP/ipa"
+            /usr/bin/zip -qry "$GITHUB_WORKSPACE/dist/DigUp.ipa" Payload
+          )
+          cd "$GITHUB_WORKSPACE/dist"
+          unzip -tq DigUp.ipa
+          shasum -a 256 DigUp.ipa > DigUp.ipa.sha256
+          ls -lh
+          cat DigUp.ipa.sha256
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DigUp-iOS-arm64-unsigned
+          path: |
+            dist/DigUp.ipa
+            dist/DigUp.ipa.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
