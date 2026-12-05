@@ -490,7 +490,7 @@ public final class IndexStore {
     /// The folders a file sits in, relative to the home folder ("Downloads Invoices"), as low-weight keywords.
     static func folderText(_ path: String) -> String {
         if PhotoPath.owns(path) { return "Photos" }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).path
         var folder = (path as NSString).deletingLastPathComponent
         if folder.hasPrefix(home) { folder = String(folder.dropFirst(home.count)) }
         return folder.split(separator: "/").joined(separator: " ")
