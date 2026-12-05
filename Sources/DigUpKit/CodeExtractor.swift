@@ -199,7 +199,7 @@ public enum CodeExtractor {
     /// The repo (or code project) `path` is in, and the file's title: its path from the repo's folder, the repo's name
     /// first. Outside any: its folder's name and its own.
     static func place(of path: String) -> (repo: String?, title: String) {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).path
         var folder = (path as NSString).deletingLastPathComponent
         var repo: String?
         while folder.count > 1, folder != home {
