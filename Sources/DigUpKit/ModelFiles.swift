@@ -52,7 +52,7 @@ public enum ModelFiles {
         let environment = ProcessInfo.processInfo.environment
         let hub = environment["HF_HUB_CACHE"].map { URL(fileURLWithPath: $0) }
             ?? environment["HF_HOME"].map { URL(fileURLWithPath: $0).appendingPathComponent("hub") }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/huggingface/hub")
+            ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent(".cache/huggingface/hub")
         return hub.appendingPathComponent("models--\(repository.replacingOccurrences(of: "/", with: "--"))/snapshots/\(revision)")
     }
 
