@@ -77,7 +77,7 @@ jobs:
           APP="$RUNNER_TEMP/DigUpBuild/Build/Products/Release-iphoneos/DigUp.app"
           test -d "$APP"
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
-          xcrun lipo -verify_arch arm64 "$APP/$EXEC"
+          xcrun lipo "$APP/$EXEC" -verify_arch arm64
           (
             cd "$APP/Models"
             echo '2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135  embeddinggemma-2-Q8_0.gguf' | shasum -a 256 -c
