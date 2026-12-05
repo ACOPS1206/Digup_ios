@@ -25,7 +25,7 @@ public struct CrawlReport: Sendable {
 public enum Crawler {
     public static func crawl(_ roots: [URL], options: IndexOptions) -> CrawlReport {
         let fm = FileManager.default
-        let home = fm.homeDirectoryForCurrentUser.path
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).path
         let keys = FileSystem.crawlKeys
         var report = CrawlReport()
         var projectRoots = Set<String>()
