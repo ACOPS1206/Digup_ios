@@ -8,16 +8,16 @@ import UniformTypeIdentifiers
 public enum PhotoLibrary {
     /// Whether the user has already let DigUp read the library (full or limited).
     public static var authorized: Bool {
-        switch PHPhotoLibrary.authorizationStatus(for: .readOnly) {
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
         case .authorized, .limited: true
         default: false
         }
     }
 
-    /// Asks for read access once; the system remembers a "no". DigUp never writes to the library.
+    /// Requests PhotoKit read/write authorization (required to read assets); DigUp never writes to the library.
     public static func requestAccess() async -> Bool {
         let status = await withCheckedContinuation { continuation in
-            PHPhotoLibrary.requestAuthorization(for: .readOnly) { continuation.resume(returning: $0) }
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { continuation.resume(returning: $0) }
         }
         return status == .authorized || status == .limited
     }
